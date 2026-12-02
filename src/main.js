@@ -10,6 +10,8 @@ mapCtx.imageSmoothingEnabled = false;
 const TILE = 16;
 const COLS = 72;
 const ROWS = 48;
+const DUNGEON_COLS = 50;
+const DUNGEON_ROWS = 32;
 const WORLD_W = COLS * TILE;
 const WORLD_H = ROWS * TILE;
 const SAVE_KEY = "sandstorm-save-v1";
@@ -18,7 +20,16 @@ const images = {};
 const seen = new Set();
 const found = new Set();
 const world = Array.from({ length: ROWS }, () => Array(COLS).fill("sand"));
+const dungeonWorld = Array.from({ length: DUNGEON_ROWS }, () => Array(DUNGEON_COLS).fill("floor"));
 const props = [];
+const dungeonProps = [];
+const dungeonSeen = new Set();
+const dungeonObjects = [
+  { id: "sun-key", x: 616, y: 168, radius: 30, name: "Sun Key", hidden: false },
+  { id: "sealed-gate", x: 392, y: 264, radius: 34, name: "Sealed doorway" },
+  { id: "old-chest", x: 200, y: 200, radius: 34, name: "Ancient chest" },
+  { id: "exit", x: 408, y: 472, radius: 34, name: "Way out" }
+];
 const player = { x: 168, y: 200, speed: 92, face: 0, frame: 0, anim: 0, moving: false };
 const camera = { x: 0, y: 0 };
 const landmarks = [
@@ -27,6 +38,11 @@ const landmarks = [
   { id: "oasis", x: 392, y: 504, radius: 46, name: "Quiet oasis" },
   { id: "stairs", x: 872, y: 520, radius: 42, name: "Buried stairway", hidden: true }
 ];
+let sceneMode = "overworld";
+let hasSunKey = false;
+let hasSunShard = false;
+let gateOpen = false;
+let chestOpened = false;
 let running = false;
 let last = 0;
 let clock = 0;
@@ -86,6 +102,50 @@ function paintTrail(points, halfWidth = 1) {
   }
 }
 
+function currentGrid() {
+  return sceneMode === "dungeon" ? dungeonWorld : world;
+}
+function currentColumns() {
+  return sceneMode === "dungeon" ? DUNGEON_COLS : COLS;
+}
+function currentRows() {
+  return sceneMode === "dungeon" ? DUNGEON_ROWS : ROWS;
+}
+function currentSeen() {
+  return sceneMode === "dungeon" ? dungeonSeen : seen;
+}
+function currentProps() {
+  return sceneMode === "dungeon" ? dungeonProps : props;
+}
+function buildDungeon() {
+  for (let y = 0; y < DUNGEON_ROWS; y++) {
+    for (let x = 0; x < DUNGEON_COLS; x++) {
+      dungeonWorld[y][x] = "floor";
+      if (x === 0 || x === DUNGEON_COLS - 1 || y === 0 || y === DUNGEON_ROWS - 1) {
+        dungeonWorld[y][x] = "wall";
+      }
+    }
+  }
+  // A sealed partition separates the entry chamber from the old treasury.
+  for (let y = 3; y <= 28; y++) dungeonWorld[y][24] = "wall";
+  dungeonWorld[16][24] = "door";
+  // Broken side walls and alcoves give the chamber a little shape.
+  for (let x = 5; x <= 13; x++) dungeonWorld[7][x] = "wall";
+  for (let y = 7; y <= 12; y++) dungeonWorld[y][13] = "wall";
+  for (let x = 35; x <= 44; x++) dungeonWorld[23][x] = "wall";
+  for (let y = 18; y <= 23; y++) dungeonWorld[y][44] = "wall";
+  dungeonWorld[31][25] = "floor";
+  dungeonProps.length = 0;
+  dungeonProps.push(
+    { x: 112, y: 112, kind: "pillar", solid: false },
+    { x: 688, y: 112, kind: "pillar", solid: false },
+    { x: 112, y: 400, kind: "pillar", solid: false },
+    { x: 688, y: 400, kind: "pillar", solid: false },
+    { x: 400, y: 88, kind: "brazier", solid: false },
+    { x: 400, y: 424, kind: "brazier", solid: false }
+  );
+  dungeonObjects.find((item) => item.id === "sun-key").hidden = false;
+}
 function buildWorld() {
   // A deterministic seed keeps the overworld stable between visits.
   for (let i = 0; i < 28; i++) {
@@ -156,8 +216,9 @@ async function loadAssets() {
 function saveGame() {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
-      x: player.x, y: player.y, found: Array.from(found), seen: Array.from(seen),
-      stormClock, storm, stairsRevealed, notes, tokens
+      x: player.x, y: player.y, sceneMode, found: Array.from(found), seen: Array.from(seen),
+      dungeonSeen: Array.from(dungeonSeen), stormClock, storm, stairsRevealed, notes, tokens,
+      hasSunKey, hasSunShard, gateOpen, chestOpened
     }));
   } catch {}
 }
@@ -174,11 +235,19 @@ function applySave(value) {
   player.y = clamp(value.y, 16, WORLD_H - 16);
   (value.found || []).forEach((id) => found.add(id));
   (value.seen || []).forEach((id) => seen.add(id));
+  sceneMode = value.sceneMode === "dungeon" ? "dungeon" : "overworld";
+  (value.dungeonSeen || []).forEach((id) => dungeonSeen.add(id));
   stormClock = value.stormClock || 0;
   storm = !!value.storm;
   stairsRevealed = !!value.stairsRevealed;
   notes = value.notes || 0;
   tokens = value.tokens || 0;
+  hasSunKey = !!value.hasSunKey;
+  hasSunShard = !!value.hasSunShard;
+  gateOpen = !!value.gateOpen;
+  chestOpened = !!value.chestOpened;
+  dungeonWorld[16][24] = gateOpen ? "floor" : "door";
+  dungeonObjects.find((item) => item.id === "sun-key").hidden = hasSunKey || gateOpen;
   landmarks.find((item) => item.id === "stairs").hidden = !stairsRevealed;
   updateHud();
 }
@@ -187,13 +256,21 @@ function updateHud() {
   $("#discovery-count").textContent = found.size + " / 4 discoveries";
   $("#notes-count").textContent = notes + " collected";
   $("#token-count").textContent = tokens + " found";
-  $("#objective-text").textContent = found.has("stairs")
-    ? "The buried place has been found"
-    : stairsRevealed
-      ? "Investigate the newly uncovered stairs"
-      : found.has("waystone")
-        ? "Follow the storm-carved trail"
-        : "Find the old waystone";
+  $("#key-count").textContent = hasSunKey ? "Carried" : gateOpen ? "Used" : "Not found";
+  $("#shard-count").textContent = hasSunShard ? "Recovered" : "Not found";
+  $("#location-name").textContent = sceneMode === "dungeon" ? "The Buried Shrine" : "The Sunwaste";
+  $("#objective-text").textContent = sceneMode === "dungeon"
+    ? hasSunShard ? "Find the way back outside"
+      : hasSunKey ? "Unlock the sealed doorway"
+        : gateOpen ? "Open the ancient chest"
+          : "Find the Sun Key"
+    : found.has("stairs")
+      ? "The buried place has been found"
+      : stairsRevealed
+        ? "Investigate the newly uncovered stairs"
+        : found.has("waystone")
+          ? "Follow the storm-carved trail"
+          : "Find the old waystone";
 }
 function showToast(message) {
   $("#toast").textContent = message;
@@ -241,9 +318,14 @@ function openPanel(name) {
 function isSolid(x, y) {
   const tx = Math.floor(x / TILE);
   const ty = Math.floor(y / TILE);
-  if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return true;
-  if (world[ty][tx] === "water") return true;
-  return props.some((prop) => prop.solid && Math.hypot(prop.x - x, prop.y - y) < (prop.kind === "cactus" ? 9 : 7));
+  const cols = currentColumns();
+  const rows = currentRows();
+  const grid = currentGrid();
+  if (tx < 0 || ty < 0 || tx >= cols || ty >= rows) return true;
+  if (["water", "wall", "door"].includes(grid[ty][tx])) return true;
+  return currentProps().some((prop) =>
+    prop.solid && Math.hypot(prop.x - x, prop.y - y) < (prop.kind === "cactus" ? 9 : 7)
+  );
 }
 function move(dt) {
   const dx = Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft"));
@@ -280,19 +362,38 @@ function nearbyLandmark() {
   )[0];
   return nearest && Math.hypot(player.x - nearest.x, player.y - nearest.y) <= nearest.radius ? nearest : null;
 }
+function nearbyDungeonObject() {
+  const available = dungeonObjects.filter((item) => {
+    if (item.id === "sun-key") return !hasSunKey && !gateOpen;
+    if (item.id === "sealed-gate") return !gateOpen;
+    if (item.id === "old-chest") return !chestOpened;
+    return true;
+  });
+  const nearest = available.sort((a, b) =>
+    Math.hypot(player.x - a.x, player.y - a.y) - Math.hypot(player.x - b.x, player.y - b.y)
+  )[0];
+  return nearest && Math.hypot(player.x - nearest.x, player.y - nearest.y) <= nearest.radius ? nearest : null;
+}
 function updateInteractionPrompt() {
   const prompt = $("#interaction-prompt");
-  const nearby = running && !activePanel ? nearbyLandmark() : null;
+  const nearby = running && !activePanel
+    ? sceneMode === "dungeon" ? nearbyDungeonObject() : nearbyLandmark()
+    : null;
   prompt.hidden = !nearby;
   if (nearby) $("#interaction-label").textContent = nearby.name;
 }
 function interact() {
+  if (sceneMode === "dungeon") {
+    interactDungeon();
+    return;
+  }
   const nearest = nearbyLandmark();
   if (!nearest) {
     showToast("Nothing close enough to inspect");
     return;
   }
 
+  const alreadyFound = found.has(nearest.id);
   found.add(nearest.id);
 
   if (nearest.id === "shelter") {
@@ -313,40 +414,128 @@ function interact() {
       "A small token rests between the roots. You tuck it safely into your pack."
     ]);
   } else if (nearest.id === "stairs") {
+    if (alreadyFound) {
+      enterDungeon();
+      return;
+    }
     showDialogue("Buried stairway", [
       "Stone steps descend beneath the dunes. Cool air drifts up from somewhere far below.",
-      "The entrance is real. Whatever lies beneath can wait until you are ready."
+      "The entrance is real. There is more below the sand."
     ]);
-    updateObjective("The buried place has been found");
   }
   updateHud();
   saveGame();
 }
 
+function enterDungeon() {
+  sceneMode = "dungeon";
+  player.x = 640;
+  player.y = 416;
+  player.frame = 0;
+  player.moving = false;
+  keys.clear();
+  closePanels();
+  updateHud();
+  markSeen();
+  showToast("The air grows cool beneath the dunes");
+  saveGame();
+}
+function leaveDungeon() {
+  sceneMode = "overworld";
+  player.x = 872;
+  player.y = 552;
+  player.frame = 0;
+  player.moving = false;
+  keys.clear();
+  closePanels();
+  updateHud();
+  showToast("You return to the open desert");
+  saveGame();
+}
+function interactDungeon() {
+  const item = nearbyDungeonObject();
+  if (!item) {
+    showToast("Nothing close enough to inspect");
+    return;
+  }
+  if (item.id === "sun-key") {
+    hasSunKey = true;
+    item.hidden = true;
+    showDialogue("A warm glimmer", [
+      "A small key rests on the old stonework. Its metal catches the light like late afternoon.",
+      "The sealed doorway to the west bears the same sun-shaped mark."
+    ]);
+  } else if (item.id === "sealed-gate") {
+    if (!hasSunKey) {
+      showDialogue("Sealed doorway", "The stone door has no handle. A small sun-shaped hollow sits in its center.");
+    } else {
+      hasSunKey = false;
+      gateOpen = true;
+      dungeonWorld[16][24] = "floor";
+      showDialogue("The old lock", "The Sun Key settles into the hollow. The stone door slides into the wall.");
+    }
+  } else if (item.id === "old-chest") {
+    if (!gateOpen) {
+      showDialogue("Ancient chest", "The chest is on the other side of the sealed passage.");
+    } else {
+      chestOpened = true;
+      hasSunShard = true;
+      showDialogue("The buried treasure", [
+        "Inside rests a shard of polished amber, warm despite the cool room.",
+        "Its surface carries a tiny map of the desert above."
+      ]);
+    }
+  } else if (item.id === "exit") {
+    leaveDungeon();
+    return;
+  }
+  updateHud();
+  saveGame();
+}
 function updateObjective(message) {
   $("#objective-text").textContent = message;
 }
 function markSeen() {
   const tx = Math.floor(player.x / TILE);
   const ty = Math.floor(player.y / TILE);
+  const cols = currentColumns();
+  const rows = currentRows();
+  const explored = currentSeen();
   for (let y = ty - 7; y <= ty + 7; y++) {
     for (let x = tx - 9; x <= tx + 9; x++) {
-      if (x >= 0 && y >= 0 && x < COLS && y < ROWS) seen.add(x + "," + y);
+      if (x >= 0 && y >= 0 && x < cols && y < rows) explored.add(x + "," + y);
     }
   }
 }
 function drawTile(x, y, type) {
   const px = x * TILE - camera.x;
   const py = y * TILE - camera.y;
-  if (images.tiles && images.tiles.width >= 128 && images.tiles.height >= 16) {
+  if (sceneMode === "overworld" && images.tiles && images.tiles.width >= 128 && images.tiles.height >= 16) {
     const index = ({ sand: 0, stone: 2, grass: 3, water: 4, path: 5 })[type] ?? 0;
     ctx.drawImage(images.tiles, index * 16, 0, 16, 16, px, py, 16, 16);
     return;
   }
-  const colors = { sand: "#c9ad78", stone: "#8e8067", grass: "#748354", water: "#527b76", path: "#b89767" };
+  const colors = {
+    sand: "#c9ad78", stone: "#8e8067", grass: "#748354", water: "#527b76",
+    path: "#b89767", floor: "#68665a", wall: "#48483f", door: "#765331"
+  };
   paintRect(px, py, 16, 16, colors[type] || colors.sand);
   const noise = (x * 73856093 ^ y * 19349663) >>> 0;
-  if (type === "water") {
+  if (type === "wall") {
+    paintRect(px, py, 16, 2, "#777363");
+    paintRect(px + 2, py + 5, 12, 1, "#35382f");
+    paintRect(px + 7, py + 2, 1, 6, "#35382f");
+    paintRect(px + 3, py + 10, 10, 1, "#777363");
+  } else if (type === "door") {
+    paintRect(px + 2, py + 1, 12, 15, "#62472f");
+    paintRect(px + 4, py + 3, 8, 11, "#8b633d");
+    paintRect(px + 5, py + 5, 6, 1, "#c29c60");
+    paintRect(px + 11, py + 9, 1, 2, "#f0cf8e");
+  } else if (type === "floor") {
+    paintRect(px + (noise % 10), py + 4, 3, 1, "#85806c");
+    paintRect(px + 9, py + 11, 4, 1, "#555448");
+    if ((noise & 15) === 0) paintRect(px + 4, py + 6, 1, 1, "#c09a63");
+  } else if (type === "water") {
     paintRect(px + (noise % 7), py + 5 + ((noise >>> 4) % 6), 5, 1, "#79a197");
     if ((noise & 3) === 0) paintRect(px + 3, py + 12, 3, 1, "#47736e");
   } else if (type === "grass") {
@@ -394,6 +583,10 @@ function drawProp(prop) {
     paintRect(x - 2, y - 8, 4, 8, "#3d433b");
     paintRect(x - 1, y - 7, 2, 6, "#d4bd82");
     paintRect(x - 8, y + 3, 16, 2, "#9b8969");
+  } else if (prop.kind === "brazier") {
+    paintRect(x - 4, y - 3, 8, 7, "#575247");
+    paintRect(x - 2, y - 12, 4, 9, "#d08b42");
+    paintRect(x - 1, y - 9, 2, 5, "#f4d18a");
   } else if (prop.kind === "scrub") {
     paintRect(x - 5, y - 2, 10, 4, "#858052");
     paintRect(x - 3, y - 5, 7, 4, "#a1a06a");
@@ -427,34 +620,83 @@ function drawStairs() {
   paintRect(x - 5, y - 2, 10, 2, "#8e8067");
   paintRect(x - 4, y + 2, 8, 2, "#8e8067");
 }
+function drawDungeonObject(item) {
+  const x = Math.round(item.x - camera.x);
+  const y = Math.round(item.y - camera.y);
+  if (item.id === "sun-key" && !hasSunKey && !gateOpen) {
+    paintRect(x - 2, y - 7, 4, 14, "#e2b85f");
+    paintRect(x - 6, y - 7, 8, 2, "#f5d98e");
+    paintRect(x - 6, y - 7, 2, 6, "#e2b85f");
+    paintRect(x + 2, y + 3, 5, 2, "#e2b85f");
+    paintRect(x + 5, y + 3, 2, 4, "#e2b85f");
+  } else if (item.id === "old-chest") {
+    paintRect(x - 12, y - 7, 24, 15, "#61452c");
+    paintRect(x - 12, y - 8, 24, 6, chestOpened ? "#785a3a" : "#a87940");
+    paintRect(x - 2, y - 3, 4, 7, "#e5bd6c");
+    if (chestOpened) paintRect(x - 9, y - 9, 18, 3, "#d5b779");
+  } else if (item.id === "exit") {
+    paintRect(x - 14, y - 12, 28, 22, "#4b4a40");
+    paintRect(x - 9, y - 8, 18, 18, "#252821");
+    paintRect(x - 5, y - 6, 10, 3, "#a88b60");
+  }
+}
 function drawWorld() {
+  const grid = currentGrid();
+  const cols = currentColumns();
+  const rows = currentRows();
   const startX = Math.max(0, Math.floor(camera.x / TILE));
   const startY = Math.max(0, Math.floor(camera.y / TILE));
-  for (let y = startY; y < Math.min(ROWS, startY + 34); y++) {
-    for (let x = startX; x < Math.min(COLS, startX + 52); x++) drawTile(x, y, world[y][x]);
+  for (let y = startY; y < Math.min(rows, startY + 34); y++) {
+    for (let x = startX; x < Math.min(cols, startX + 52); x++) drawTile(x, y, grid[y][x]);
   }
-  const entities = props.map((prop) => ({ y: prop.y, draw: () => drawProp(prop) }));
+  const entities = currentProps().map((prop) => ({ y: prop.y, draw: () => drawProp(prop) }));
+  if (sceneMode === "dungeon") {
+    dungeonObjects.forEach((item) => {
+      if (!item.hidden && item.id !== "sealed-gate" &&
+          !(item.id === "sun-key" && (hasSunKey || gateOpen)) &&
+          !(item.id === "old-chest" && chestOpened)) {
+        entities.push({ y: item.y, draw: () => drawDungeonObject(item) });
+      }
+    });
+  } else if (stairsRevealed) {
+    entities.push({ y: 520, draw: drawStairs });
+  }
   entities.push({ y: player.y, draw: drawPlayer });
-  if (stairsRevealed) entities.push({ y: 520, draw: drawStairs });
   entities.sort((a, b) => a.y - b.y);
   entities.forEach((entity) => entity.draw());
 }
 function drawMap() {
-  const sx = mapCanvas.width / COLS;
-  const sy = mapCanvas.height / ROWS;
+  const grid = currentGrid();
+  const cols = currentColumns();
+  const rows = currentRows();
+  const explored = currentSeen();
+  const sx = mapCanvas.width / cols;
+  const sy = mapCanvas.height / rows;
   mapCtx.fillStyle = "#242a22";
   mapCtx.fillRect(0, 0, mapCanvas.width, mapCanvas.height);
-  for (const key of seen) {
+  for (const key of explored) {
     const [x, y] = key.split(",").map(Number);
-    const type = world[y]?.[x] || "sand";
-    mapCtx.fillStyle = type === "water" ? "#628b83" : type === "grass" ? "#728457" : type === "stone" ? "#897f6c" : type === "path" ? "#b89967" : "#c5a974";
+    const type = grid[y]?.[x] || "sand";
+    mapCtx.fillStyle = type === "water" ? "#628b83"
+      : type === "grass" ? "#728457"
+      : type === "stone" || type === "wall" ? "#897f6c"
+      : type === "path" ? "#b89967"
+      : type === "floor" ? "#68665a"
+      : "#c5a974";
     mapCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy));
   }
-  for (const landmark of landmarks) {
-    if (found.has(landmark.id) || (landmark.id === "stairs" && stairsRevealed)) {
-      mapCtx.fillStyle = "#f2d18a";
-      mapCtx.fillRect(landmark.x / TILE * sx - 2, landmark.y / TILE * sy - 2, 5, 5);
+  if (sceneMode === "overworld") {
+    for (const landmark of landmarks) {
+      if (found.has(landmark.id) || (landmark.id === "stairs" && stairsRevealed)) {
+        mapCtx.fillStyle = "#f2d18a";
+        mapCtx.fillRect(landmark.x / TILE * sx - 2, landmark.y / TILE * sy - 2, 5, 5);
+      }
     }
+  } else {
+    mapCtx.fillStyle = "#e2b85f";
+    if (!hasSunKey && !gateOpen) mapCtx.fillRect(dungeonObjects[0].x / TILE * sx - 2, dungeonObjects[0].y / TILE * sy - 2, 5, 5);
+    if (!chestOpened) mapCtx.fillRect(dungeonObjects[2].x / TILE * sx - 2, dungeonObjects[2].y / TILE * sy - 2, 5, 5);
+    if (!gateOpen) mapCtx.fillRect(dungeonObjects[1].x / TILE * sx - 2, dungeonObjects[1].y / TILE * sy - 2, 5, 5);
   }
   mapCtx.fillStyle = "#fff3cd";
   mapCtx.fillRect(player.x / TILE * sx - 2, player.y / TILE * sy - 2, 5, 5);
@@ -496,7 +738,7 @@ function updateStorm(dt) {
   }
 }
 function drawStorm() {
-  if (!storm || nearShelter()) return;
+  if (sceneMode !== "overworld" || !storm || nearShelter()) return;
   ctx.fillStyle = "rgba(190,155,102,.22)";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.strokeStyle = "rgba(244,220,176,.34)";
@@ -515,8 +757,10 @@ function drawStorm() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 }
 function render() {
-  camera.x = clamp(player.x - canvas.width / 2, 0, WORLD_W - canvas.width);
-  camera.y = clamp(player.y - canvas.height / 2, 0, WORLD_H - canvas.height);
+  const worldWidth = currentColumns() * TILE;
+  const worldHeight = currentRows() * TILE;
+  camera.x = clamp(player.x - canvas.width / 2, 0, Math.max(0, worldWidth - canvas.width));
+  camera.y = clamp(player.y - canvas.height / 2, 0, Math.max(0, worldHeight - canvas.height));
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawWorld();
   drawStorm();
@@ -526,7 +770,7 @@ function update(dt) {
   if (activePanel || !running || !$("#dialogue").hidden) return;
   move(dt);
   markSeen();
-  updateStorm(dt);
+  if (sceneMode === "overworld") updateStorm(dt);
   updateInteractionPrompt();
   if (toastTimer > 0) {
     toastTimer -= dt;
@@ -546,15 +790,22 @@ function start(continueGame = false) {
   if (continueGame && saveData) {
     applySave(saveData);
   } else {
+    sceneMode = "overworld";
     player.x = 168;
     player.y = 200;
     found.clear();
     seen.clear();
+    dungeonSeen.clear();
     stormClock = 0;
     storm = false;
     stairsRevealed = false;
     notes = 0;
     tokens = 0;
+    hasSunKey = false;
+    hasSunShard = false;
+    gateOpen = false;
+    chestOpened = false;
+    buildDungeon();
     particles = [];
     keys.clear();
     landmarks.find((item) => item.id === "stairs").hidden = true;
@@ -612,6 +863,7 @@ window.addEventListener("blur", () => keys.clear());
 window.addEventListener("beforeunload", saveGame);
 
 buildWorld();
+buildDungeon();
 saveData = readSave();
 $("#continue-button").hidden = !saveData;
 loadAssets();
