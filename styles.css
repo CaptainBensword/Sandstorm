@@ -385,3 +385,27 @@ kbd { border: 1px solid rgba(255,238,205,.4); border-radius: 2px; min-width: 18p
   background-image: url("assets/title/moonlit.webp");
   filter: none;
 }
+
+/* Keep the menu readable and cover lettering baked into the artwork. */
+.title-menu, .title-subview {
+  left: 0;
+  top: 0;
+  width: 56%;
+  max-width: none;
+  height: 100%;
+  padding-left: 6.5%;
+  background: linear-gradient(90deg,
+    rgba(13, 10, 24, .98) 0%,
+    rgba(13, 10, 24, .96) 78%,
+    rgba(13, 10, 24, .84) 100%);
+  border-right: 1px solid rgba(211, 159, 153, .16);
+}
+@media (max-width: 650px) {
+  .title-menu, .title-subview {
+    left: 0;
+    top: 0;
+    width: 64%;
+    height: 100%;
+    padding-left: 5%;
+  }
+}
