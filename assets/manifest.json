@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "notes": "Add your art files here and update these paths. The game has drawn fallback art until artwork is supplied.",
+  "playerSheet": "assets/characters/player.png",
+  "tilesheet": "assets/tiles/overworld.png",
+  "ui": {
+    "portrait": "assets/ui/portrait.png"
+  },
+  "spriteSpecs": {
+    "playerSheet": {
+      "frameWidth": 16,
+      "frameHeight": 24,
+      "columns": 4,
+      "rows": 4,
+      "rowOrder": ["down", "left", "right", "up"],
+      "description": "Four directions, four frames per direction. Transparent PNG recommended."
+    },
+    "tilesheet": {
+      "tileWidth": 16,
+      "tileHeight": 16,
+      "columns": 8,
+      "description": "16x16 tiles. The first eight cells are sand, sand variation, stone, grass, water, path, ruin floor, and dark stone."
+    }
+  }
+}
