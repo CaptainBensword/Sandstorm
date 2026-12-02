@@ -4,7 +4,7 @@ A top-down, pixel-art desert adventure. The repository contains a browser-playab
 
 ## Run it
 
-Open `index.html` through a local static web server or publish the repository with GitHub Pages. The game uses ES modules and fetches `assets/manifest.json`, so opening the file directly with `file://` may be blocked by the browser.
+Open `index.html` through a local static web server or publish the repository with GitHub Pages. The game uses ES modules and fetches `assets/manifest.json` and `assets/dialogue.json`, so opening the file directly with `file://` may be blocked by the browser.
 
 ## Controls
 
@@ -66,4 +66,4 @@ After that, pushes to `main` automatically publish the game. The expected site a
 
 ## Writing dialogue
 
-Edit `assets/dialogue.json` to change the speakers and lines used by the game. Each entry has a `speaker` and a `lines` array. Keep the existing entry keys (`shelter`, `waystone`, `oasis`, `stairs`, `dungeonKey`, `gateLocked`, `gateUnlocked`, and `chest`) so the game knows when to show each conversation. You can add or remove lines inside each array without changing the JavaScript.
+Edit `assets/dialogue.json` to change the speakers and lines used by the game. Each entry has a `speaker` and a `lines` array. Keep the existing entry keys (`shelter`, `waystone`, `oasis`, `stairs`, `dungeonKey`, `gateLocked`, `gateUnlocked`, `chestBlocked`, and `chest`) so the game knows when to show each conversation. You can add or remove lines inside each array without changing the JavaScript.
