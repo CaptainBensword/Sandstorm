@@ -62,3 +62,8 @@ The repository includes a GitHub Pages deployment workflow. To turn on hosting o
 
 After that, pushes to `main` automatically publish the game. The expected site address is `https://captainbensword.github.io/Sandstorm/`.
 
+
+
+## Writing dialogue
+
+Edit `assets/dialogue.json` to change the speakers and lines used by the game. Each entry has a `speaker` and a `lines` array. Keep the existing entry keys (`shelter`, `waystone`, `oasis`, `stairs`, `dungeonKey`, `gateLocked`, `gateUnlocked`, and `chest`) so the game knows when to show each conversation. You can add or remove lines inside each array without changing the JavaScript.
