@@ -1,1 +1,1 @@
-Place optional interface art here, such as portrait.png. Update assets/manifest.json if you use a different file name.
+This folder is reserved for future interface artwork. The current build does not load separate UI images yet.
