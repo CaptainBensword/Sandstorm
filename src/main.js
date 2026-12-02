@@ -82,6 +82,10 @@ let dialogueData = {
     speaker: "The old lock",
     lines: ["The Sun Key settles into the hollow. The stone door slides into the wall."]
   },
+  chestBlocked: {
+    speaker: "Ancient chest",
+    lines: ["The chest is on the other side of the sealed passage."]
+  },
   chest: {
     speaker: "The buried treasure",
     lines: [
@@ -517,7 +521,7 @@ function interactDungeon() {
     }
   } else if (item.id === "old-chest") {
     if (!gateOpen) {
-      showDialogue("Ancient chest", "The chest is on the other side of the sealed passage.");
+      showDialogue(dialogueData.chestBlocked.speaker, dialogueData.chestBlocked.lines);
     } else {
       chestOpened = true;
       hasSunShard = true;
