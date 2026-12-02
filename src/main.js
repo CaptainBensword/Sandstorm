@@ -65,6 +65,26 @@ function setTileRect(x, y, width, height, tile) {
     }
   }
 }
+function paintTrail(points, halfWidth = 1) {
+  for (let i = 0; i < points.length - 1; i++) {
+    const [ax, ay] = points[i];
+    const [bx, by] = points[i + 1];
+    const steps = Math.ceil(Math.hypot(bx - ax, by - ay) * 2);
+    for (let step = 0; step <= steps; step++) {
+      const t = step / steps;
+      const cx = ax + (bx - ax) * t;
+      const cy = ay + (by - ay) * t;
+      for (let y = Math.floor(cy - halfWidth); y <= Math.ceil(cy + halfWidth); y++) {
+        for (let x = Math.floor(cx - halfWidth); x <= Math.ceil(cx + halfWidth); x++) {
+          if (world[y] && world[y][x] !== undefined && world[y][x] !== "water" &&
+              Math.hypot(x - cx, y - cy) <= halfWidth + 0.35) {
+            world[y][x] = "path";
+          }
+        }
+      }
+    }
+  }
+}
 
 function buildWorld() {
   // A deterministic seed keeps the overworld stable between visits.
@@ -85,10 +105,9 @@ function buildWorld() {
       else if (d < 3.5) world[y][x] = "grass";
     }
   }
-  for (let x = 8; x < 60; x++) {
-    const y = Math.round(15 + Math.sin(x / 7) * 3);
-    if (world[y] && world[y][x] !== "water") world[y][x] = "path";
-  }
+  // Trails bend between the starting camp, waystone, oasis, and buried ruins.
+  paintTrail([[10, 12], [16, 13], [22, 16], [34, 19], [42, 22], [48, 27], [54, 32]], 1);
+  paintTrail([[14, 17], [18, 22], [20, 27], [24, 31]], 1);
   setTileRect(9, 10, 7, 6, "sand");
   setTileRect(31, 16, 7, 6, "sand");
   setTileRect(51, 29, 7, 6, "stone");
@@ -97,6 +116,7 @@ function buildWorld() {
     const x = 2 + Math.floor(random() * (COLS - 4));
     const y = 2 + Math.floor(random() * (ROWS - 4));
     if ([[13, 12], [34, 19], [24, 31], [54, 32]].some(([a, b]) => Math.hypot(x - a, y - b) < 5)) continue;
+    if (world[y][x] === "path") continue;
     const r = random();
     props.push({
       x: x * TILE + 8,
@@ -109,6 +129,7 @@ function buildWorld() {
     { x: 232, y: 184, kind: "shelter", solid: true },
     { x: 536, y: 296, kind: "pillar", solid: true },
     { x: 568, y: 328, kind: "pillar", solid: true },
+    { x: 552, y: 312, kind: "waystone", solid: true },
     { x: 376, y: 472, kind: "palm" },
     { x: 424, y: 536, kind: "palm" }
   );
@@ -215,7 +236,7 @@ function isSolid(x, y) {
   const tx = Math.floor(x / TILE);
   const ty = Math.floor(y / TILE);
   if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) return true;
-  if (["water", "stone"].includes(world[ty][tx])) return true;
+  if (world[ty][tx] === "water") return true;
   return props.some((prop) => prop.solid && Math.hypot(prop.x - x, prop.y - y) < (prop.kind === "cactus" ? 9 : 7));
 }
 function move(dt) {
@@ -257,7 +278,6 @@ function interact() {
   }
 
   found.add(nearest.id);
-  updateHud();
 
   if (nearest.id === "shelter") {
     notes = Math.max(notes, 1);
@@ -283,6 +303,7 @@ function interact() {
     ]);
     updateObjective("The buried place has been found");
   }
+  updateHud();
   saveGame();
 }
 
@@ -309,9 +330,23 @@ function drawTile(x, y, type) {
   const colors = { sand: "#c9ad78", stone: "#8e8067", grass: "#748354", water: "#527b76", path: "#b89767" };
   paintRect(px, py, 16, 16, colors[type] || colors.sand);
   const noise = (x * 73856093 ^ y * 19349663) >>> 0;
-  ctx.fillStyle = type === "water" ? "#79a197" : type === "grass" ? "#9da36d" : type === "stone" ? "#b3a181" : "#d9bd88";
-  paintRect(px + (noise % 11), py + ((noise >>> 4) % 11), type === "water" ? 4 : 2, 1, ctx.fillStyle);
-  if (type === "sand" && (noise & 7) === 0) paintRect(px + 11, py + 4, 1, 2, "#b39162");
+  if (type === "water") {
+    paintRect(px + (noise % 7), py + 5 + ((noise >>> 4) % 6), 5, 1, "#79a197");
+    if ((noise & 3) === 0) paintRect(px + 3, py + 12, 3, 1, "#47736e");
+  } else if (type === "grass") {
+    paintRect(px + (noise % 12), py + 4 + ((noise >>> 3) % 8), 1, 3, "#9da36d");
+    paintRect(px + 5 + ((noise >>> 5) % 7), py + 11, 1, 2, "#526b46");
+  } else if (type === "stone") {
+    paintRect(px + 2, py + 3, 5, 1, "#b3a181");
+    paintRect(px + 9, py + 9, 5, 1, "#716953");
+    paintRect(px + 7, py + 4, 1, 4, "#776e5a");
+  } else if (type === "path") {
+    paintRect(px + (noise % 10), py + 5, 2, 1, "#ddc18a");
+    paintRect(px + 9, py + 11, 3, 1, "#a9865b");
+  } else {
+    paintRect(px + (noise % 11), py + ((noise >>> 4) % 11), 2, 1, "#d9bd88");
+    if ((noise & 7) === 0) paintRect(px + 11, py + 4, 1, 2, "#b39162");
+  }
 }
 function drawProp(prop) {
   const x = Math.round(prop.x - camera.x);
@@ -336,6 +371,13 @@ function drawProp(prop) {
     paintRect(x - 10, y - 6, 20, 12, "#71573b");
     paintRect(x - 12, y - 12, 24, 7, "#c4a16b");
     paintRect(x - 3, y - 2, 6, 8, "#463e31");
+    paintRect(x - 10, y - 7, 20, 2, "#e2c58d");
+  } else if (prop.kind === "waystone") {
+    paintRect(x - 6, y - 12, 12, 16, "#766d5b");
+    paintRect(x - 5, y - 14, 10, 3, "#c7b28a");
+    paintRect(x - 2, y - 8, 4, 8, "#3d433b");
+    paintRect(x - 1, y - 7, 2, 6, "#d4bd82");
+    paintRect(x - 8, y + 3, 16, 2, "#9b8969");
   } else if (prop.kind === "scrub") {
     paintRect(x - 5, y - 2, 10, 4, "#858052");
     paintRect(x - 3, y - 5, 7, 4, "#a1a06a");
@@ -361,19 +403,25 @@ function drawPlayer() {
   paintRect(x - 4 + foot, y + 2, 3, 2, "#5a4631");
   paintRect(x + 1 - foot, y + 2, 3, 2, "#5a4631");
 }
+function drawStairs() {
+  const x = 872 - camera.x, y = 520 - camera.y;
+  paintRect(x - 18, y - 9, 36, 19, "#786d58");
+  paintRect(x - 12, y - 7, 24, 15, "#c8ad7b");
+  paintRect(x - 8, y - 4, 16, 12, "#403d34");
+  paintRect(x - 5, y - 2, 10, 2, "#8e8067");
+  paintRect(x - 4, y + 2, 8, 2, "#8e8067");
+}
 function drawWorld() {
   const startX = Math.max(0, Math.floor(camera.x / TILE));
   const startY = Math.max(0, Math.floor(camera.y / TILE));
   for (let y = startY; y < Math.min(ROWS, startY + 34); y++) {
     for (let x = startX; x < Math.min(COLS, startX + 52); x++) drawTile(x, y, world[y][x]);
   }
-  props.forEach(drawProp);
-  if (stairsRevealed) {
-    const x = 872 - camera.x, y = 520 - camera.y;
-    paintRect(x - 14, y - 7, 28, 15, "#786d58");
-    paintRect(x - 7, y - 2, 14, 10, "#403d34");
-    paintRect(x - 11, y - 6, 22, 3, "#c8ad7b");
-  }
+  const entities = props.map((prop) => ({ y: prop.y, draw: () => drawProp(prop) }));
+  entities.push({ y: player.y, draw: drawPlayer });
+  if (stairsRevealed) entities.push({ y: 520, draw: drawStairs });
+  entities.sort((a, b) => a.y - b.y);
+  entities.forEach((entity) => entity.draw());
 }
 function drawMap() {
   const sx = mapCanvas.width / COLS;
@@ -412,7 +460,7 @@ function updateStorm(dt) {
       saveGame();
     }
   }
-  const progress = storm ? (phase - 24) / 12 : phase / 24;
+  const progress = phase < 24 ? phase / 24 : phase < 36 ? (phase - 24) / 12 : (phase - 36) / 8;
   $("#weather-label").textContent = storm ? "SANDSTORM" : "CLEAR SKIES";
   $("#weather-icon").textContent = storm ? "◌" : "☀";
   $("#storm-meter-fill").style.width = (progress * 100) + "%";
@@ -455,7 +503,6 @@ function render() {
   camera.y = clamp(player.y - canvas.height / 2, 0, WORLD_H - canvas.height);
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   drawWorld();
-  drawPlayer();
   drawStorm();
 }
 function update(dt) {
@@ -491,6 +538,8 @@ function start(continueGame = false) {
     stairsRevealed = false;
     notes = 0;
     tokens = 0;
+    particles = [];
+    keys.clear();
     landmarks.find((item) => item.id === "stairs").hidden = true;
     updateHud();
     updateObjective("Find the old waystone");
@@ -543,6 +592,7 @@ document.querySelectorAll("[data-close]").forEach((button) => button.addEventLis
 window.addEventListener("keydown", onKeyDown);
 window.addEventListener("keyup", onKeyUp);
 window.addEventListener("blur", () => keys.clear());
+window.addEventListener("beforeunload", saveGame);
 
 buildWorld();
 saveData = readSave();
