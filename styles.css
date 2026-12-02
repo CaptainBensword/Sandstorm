@@ -376,3 +376,12 @@ kbd { border: 1px solid rgba(255,238,205,.4); border-radius: 2px; min-width: 18p
   .setting-label { font-size: 8px; }
   .controls-label { margin-top: 12px; }
 }
+
+.title-screen[data-background="crimson"] .title-backdrop {
+  background-image: url("assets/title/crimson.webp");
+  filter: none;
+}
+.title-screen[data-background="moonlit"] .title-backdrop {
+  background-image: url("assets/title/moonlit.webp");
+  filter: none;
+}
