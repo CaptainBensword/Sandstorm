@@ -52,5 +52,11 @@
       "Inside rests a shard of polished amber, warm despite the cool room.",
       "Its surface carries a tiny map of the desert above."
     ]
+  },
+  "chestBlocked": {
+    "speaker": "Ancient chest",
+    "lines": [
+      "The chest is on the other side of the sealed passage."
+    ]
   }
 }
