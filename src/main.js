@@ -336,7 +336,7 @@ function move(dt) {
     return;
   }
   const length = Math.hypot(dx, dy) || 1;
-  const factor = storm && !nearShelter() ? 0.78 : 1;
+  const factor = sceneMode === "overworld" && storm && !nearShelter() ? 0.78 : 1;
   const mx = (dx / length) * player.speed * factor * dt;
   const my = (dy / length) * player.speed * factor * dt;
   if (Math.abs(dx) > Math.abs(dy)) player.face = dx > 0 ? 2 : 1;
@@ -653,8 +653,7 @@ function drawWorld() {
   if (sceneMode === "dungeon") {
     dungeonObjects.forEach((item) => {
       if (!item.hidden && item.id !== "sealed-gate" &&
-          !(item.id === "sun-key" && (hasSunKey || gateOpen)) &&
-          !(item.id === "old-chest" && chestOpened)) {
+          !(item.id === "sun-key" && (hasSunKey || gateOpen))) {
         entities.push({ y: item.y, draw: () => drawDungeonObject(item) });
       }
     });
