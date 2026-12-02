@@ -105,12 +105,12 @@ function buildWorld() {
       else if (d < 3.5) world[y][x] = "grass";
     }
   }
-  // Trails bend between the starting camp, waystone, oasis, and buried ruins.
-  paintTrail([[10, 12], [16, 13], [22, 16], [34, 19], [42, 22], [48, 27], [54, 32]], 1);
-  paintTrail([[14, 17], [18, 22], [20, 27], [24, 31]], 1);
   setTileRect(9, 10, 7, 6, "sand");
   setTileRect(31, 16, 7, 6, "sand");
   setTileRect(51, 29, 7, 6, "stone");
+  // Trails bend between the starting camp, waystone, oasis, and buried ruins.
+  paintTrail([[10, 12], [16, 13], [22, 16], [34, 19], [42, 22], [48, 27], [54, 32]], 1);
+  paintTrail([[14, 17], [18, 22], [20, 27], [24, 31]], 1);
 
   for (let i = 0; i < 115; i++) {
     const x = 2 + Math.floor(random() * (COLS - 4));
@@ -187,9 +187,13 @@ function updateHud() {
   $("#discovery-count").textContent = found.size + " / 4 discoveries";
   $("#notes-count").textContent = notes + " collected";
   $("#token-count").textContent = tokens + " found";
-  $("#objective-text").textContent = found.has("waystone")
-    ? "Follow the storm-carved trail"
-    : "Find the old waystone";
+  $("#objective-text").textContent = found.has("stairs")
+    ? "The buried place has been found"
+    : stairsRevealed
+      ? "Investigate the newly uncovered stairs"
+      : found.has("waystone")
+        ? "Follow the storm-carved trail"
+        : "Find the old waystone";
 }
 function showToast(message) {
   $("#toast").textContent = message;
@@ -542,7 +546,7 @@ function start(continueGame = false) {
     keys.clear();
     landmarks.find((item) => item.id === "stairs").hidden = true;
     updateHud();
-    updateObjective("Find the old waystone");
+    saveGame();
   }
   $("#title-screen").hidden = true;
   $("#game-screen").hidden = false;
