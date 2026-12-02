@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171a18">
+  <title>Sandstorm</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Sandstorm home"><span class="brand-mark">S</span><span>SANDSTORM</span></a>
+      <div class="topbar-right"><span class="build-label">FIELD TEST 01</span><a href="https://github.com/CaptainBensword/Sandstorm" target="_blank" rel="noreferrer">PROJECT FILES ↗</a></div>
+    </header>
+
+    <section class="stage-wrap" aria-label="Game area">
+      <div id="title-screen" class="screen title-screen">
+        <div class="title-art" aria-hidden="true"><div class="sun"></div><div class="dune dune-back"></div><div class="dune dune-front"></div><div class="title-ruin">▥</div></div>
+        <div class="title-copy">
+          <p class="eyebrow">A DESERT ADVENTURE</p>
+          <h1>Sandstorm</h1>
+          <p class="subtitle">The desert remembers what the wind forgets</p>
+          <div class="title-actions"><button id="start-button" class="primary-button">Begin journey <span>→</span></button><button id="continue-button" class="quiet-button" hidden>Continue</button></div>
+          <p class="title-note">A small world in the making</p>
+        </div>
+        <div class="title-footer"><span>WASD / ARROWS TO MOVE</span><span>THE WIND IS NEVER STILL</span></div>
+      </div>
+
+      <div id="game-screen" class="game-screen" hidden>
+        <canvas id="game" width="800" height="512" aria-label="Sandstorm game world"></canvas>
+        <div class="hud hud-top-left"><div class="location-label"><span class="location-dot"></span><span id="location-name">The Sunwaste</span></div><div class="objective" id="objective-text">Find the old waystone</div></div>
+        <div class="hud hud-top-right"><div class="weather-chip"><span id="weather-icon">☀</span><span id="weather-label">CLEAR SKIES</span></div><div class="storm-meter"><div id="storm-meter-fill"></div></div></div>
+        <div class="hud hud-bottom-left"><div class="control-hint"><kbd>WASD</kbd><span>Move</span></div><div class="control-hint"><kbd>E</kbd><span>Interact</span></div><div class="control-hint"><kbd>M</kbd><span>Map</span></div><div class="control-hint"><kbd>Esc</kbd><span>Pause</span></div></div>
+        <div class="hud hud-bottom-right"><span id="discovery-count">0 / 3 discoveries</span></div>
+        <div id="dialogue" class="dialogue" hidden><div class="dialogue-heading"><span id="dialogue-speaker">TRAVELER'S NOTES</span><span class="dialogue-next">ENTER ↵</span></div><p id="dialogue-text"></p></div>
+        <div id="map-panel" class="modal-panel" hidden><div class="panel-heading"><span>FIELD MAP</span><button class="panel-close" data-close="map">×</button></div><canvas id="map-canvas" width="420" height="260"></canvas><p class="panel-foot">The map fills in as you explore</p></div>
+        <div id="inventory-panel" class="modal-panel inventory-panel" hidden><div class="panel-heading"><span>TRAVEL PACK</span><button class="panel-close" data-close="inventory">×</button></div><div class="inventory-content"><div class="inventory-slot"><span class="slot-icon">◇</span><strong>Field notes</strong><small id="notes-count">0 collected</small></div><div class="inventory-slot"><span class="slot-icon">✧</span><strong>Old tokens</strong><small id="token-count">0 found</small></div></div><p class="panel-foot">Useful things gathered along the way</p></div>
+        <div id="pause-panel" class="modal-panel pause-panel" hidden><div class="panel-heading"><span>PAUSED</span><button class="panel-close" data-close="pause">×</button></div><p>The wind can wait.</p><button id="resume-button" class="primary-button">Return to the desert →</button><button id="title-button" class="quiet-button">Return to title</button></div>
+        <div id="toast" class="toast" hidden></div>
+      </div>
+    </section>
+    <footer class="page-footer"><span>AN ORIGINAL TOP-DOWN ADVENTURE</span><span>BUILT FOR THE OPEN DESERT</span></footer>
+  </main>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
