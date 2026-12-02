@@ -866,6 +866,7 @@ function returnToTitle() {
   closePanels();
   $("#game-screen").hidden = true;
   $("#title-screen").hidden = false;
+  showTitleView("main");
   saveData = readSave();
   $("#continue-button").hidden = !saveData;
 }
@@ -873,7 +874,21 @@ function onKeyDown(event) {
   const key = event.key.toLowerCase();
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
   keys.add(key);
-  if (!running || event.repeat) return;
+  if (!running) {
+    const menuButtons = Array.from($("#title-main").querySelectorAll(".menu-button:not([hidden])"));
+    if (key === "arrowdown" || key === "arrowup") {
+      const currentIndex = menuButtons.indexOf(document.activeElement);
+      const direction = key === "arrowdown" ? 1 : -1;
+      const nextIndex = currentIndex < 0
+        ? (direction > 0 ? 0 : menuButtons.length - 1)
+        : (currentIndex + direction + menuButtons.length) % menuButtons.length;
+      menuButtons[nextIndex]?.focus();
+    } else if (key === "enter" && document.activeElement?.classList.contains("menu-button")) {
+      document.activeElement.click();
+    }
+    return;
+  }
+  if (event.repeat) return;
   if (activePanel === "dialogue") {
     if (key === "enter" || key === " ") advanceDialogue();
     return;
@@ -893,8 +908,48 @@ function onKeyUp(event) {
   keys.delete(event.key.toLowerCase());
 }
 
+const TITLE_BACKGROUND_KEY = "sandstorm-title-background-v1";
+const TITLE_BACKGROUNDS = new Set(["moonlit", "crimson", "dawn"]);
+
+function showTitleView(view) {
+  $("#title-main").hidden = view !== "main";
+  $("#title-settings").hidden = view !== "settings";
+  $("#title-credits").hidden = view !== "credits";
+}
+function applyTitleBackground(name, save = true) {
+  const background = TITLE_BACKGROUNDS.has(name) ? name : "moonlit";
+  $("#title-screen").dataset.background = background;
+  document.querySelectorAll(".background-option").forEach((button) => {
+    const selected = button.dataset.background === background;
+    button.classList.toggle("is-active", selected);
+    button.setAttribute("aria-pressed", String(selected));
+  });
+  if (save) {
+    try { localStorage.setItem(TITLE_BACKGROUND_KEY, background); } catch {}
+  }
+}
+function returnToTalonverse() {
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: "talonverse:close-game", game: "sandstorm" }, "*");
+    return;
+  }
+  if (window.history.length > 1) {
+    window.history.back();
+    return;
+  }
+  $("#hub-message").textContent = "Open Sandstorm from Talonverse to return there.";
+}
+
 $("#start-button").addEventListener("click", () => start(false));
 $("#continue-button").addEventListener("click", () => start(true));
+$("#settings-button").addEventListener("click", () => showTitleView("settings"));
+$("#credits-button").addEventListener("click", () => showTitleView("credits"));
+$("#settings-back-button").addEventListener("click", () => showTitleView("main"));
+$("#credits-back-button").addEventListener("click", () => showTitleView("main"));
+$("#hub-button").addEventListener("click", returnToTalonverse);
+document.querySelectorAll(".background-option").forEach((button) => {
+  button.addEventListener("click", () => applyTitleBackground(button.dataset.background));
+});
 $("#resume-button").addEventListener("click", closePanels);
 $("#title-button").addEventListener("click", returnToTitle);
 document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", closePanels));
@@ -907,5 +962,9 @@ buildWorld();
 buildDungeon();
 saveData = readSave();
 $("#continue-button").hidden = !saveData;
+let savedTitleBackground = "moonlit";
+try { savedTitleBackground = localStorage.getItem(TITLE_BACKGROUND_KEY) || "moonlit"; } catch {}
+applyTitleBackground(savedTitleBackground, false);
+showTitleView("main");
 loadAssets();
 render();
