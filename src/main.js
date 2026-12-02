@@ -38,6 +38,58 @@ const landmarks = [
   { id: "oasis", x: 392, y: 504, radius: 46, name: "Quiet oasis" },
   { id: "stairs", x: 872, y: 520, radius: 42, name: "Buried stairway", hidden: true }
 ];
+let dialogueData = {
+  shelter: {
+    speaker: "Field journal",
+    lines: [
+      "A canvas shelter, anchored against the wind. Someone left a few careful notes here.",
+      "When the sky turns copper, look to the old stones."
+    ]
+  },
+  waystone: {
+    speaker: "Old waystone",
+    lines: [
+      "A weather-worn marker stands beside the old trail. Its carved lines point east, toward the open dunes.",
+      "A shallow groove circles the base. Sand has gathered there for years."
+    ]
+  },
+  oasis: {
+    speaker: "Quiet oasis",
+    lines: [
+      "The water is still. Palm shadows stretch across the sand.",
+      "A small token rests between the roots. You tuck it safely into your pack."
+    ]
+  },
+  stairs: {
+    speaker: "Buried stairway",
+    lines: [
+      "Stone steps descend beneath the dunes. Cool air drifts up from somewhere far below.",
+      "The entrance is real. There is more below the sand."
+    ]
+  },
+  dungeonKey: {
+    speaker: "A warm glimmer",
+    lines: [
+      "A small key rests on the old stonework. Its metal catches the light like late afternoon.",
+      "The sealed doorway to the west bears the same sun-shaped mark."
+    ]
+  },
+  gateLocked: {
+    speaker: "Sealed doorway",
+    lines: ["The stone door has no handle. A small sun-shaped hollow sits in its center."]
+  },
+  gateUnlocked: {
+    speaker: "The old lock",
+    lines: ["The Sun Key settles into the hollow. The stone door slides into the wall."]
+  },
+  chest: {
+    speaker: "The buried treasure",
+    lines: [
+      "Inside rests a shard of polished amber, warm despite the cool room.",
+      "Its surface carries a tiny map of the desert above."
+    ]
+  }
+};
 let sceneMode = "overworld";
 let hasSunKey = false;
 let hasSunShard = false;
@@ -196,6 +248,10 @@ function buildWorld() {
 }
 
 async function loadAssets() {
+  try {
+    const response = await fetch("assets/dialogue.json");
+    if (response.ok) dialogueData = { ...dialogueData, ...await response.json() };
+  } catch {}
   try {
     const manifest = await (await fetch("assets/manifest.json")).json();
     const entries = [["player", manifest.playerSheet], ["tiles", manifest.tilesheet]];
@@ -398,30 +454,18 @@ function interact() {
 
   if (nearest.id === "shelter") {
     notes = Math.max(notes, 1);
-    showDialogue("Field journal", [
-      "A canvas shelter, anchored against the wind. Someone left a few careful notes here.",
-      "When the sky turns copper, look to the old stones."
-    ]);
+    showDialogue(dialogueData.shelter.speaker, dialogueData.shelter.lines);
   } else if (nearest.id === "waystone") {
-    showDialogue("Old waystone", [
-      "A weather-worn marker stands beside the old trail. Its carved lines point east, toward the open dunes.",
-      "A shallow groove circles the base. Sand has gathered there for years."
-    ]);
+    showDialogue(dialogueData.waystone.speaker, dialogueData.waystone.lines);
   } else if (nearest.id === "oasis") {
     tokens = Math.max(tokens, 1);
-    showDialogue("Quiet oasis", [
-      "The water is still. Palm shadows stretch across the sand.",
-      "A small token rests between the roots. You tuck it safely into your pack."
-    ]);
+    showDialogue(dialogueData.oasis.speaker, dialogueData.oasis.lines);
   } else if (nearest.id === "stairs") {
     if (alreadyFound) {
       enterDungeon();
       return;
     }
-    showDialogue("Buried stairway", [
-      "Stone steps descend beneath the dunes. Cool air drifts up from somewhere far below.",
-      "The entrance is real. There is more below the sand."
-    ]);
+    showDialogue(dialogueData.stairs.speaker, dialogueData.stairs.lines);
   }
   updateHud();
   saveGame();
@@ -461,18 +505,15 @@ function interactDungeon() {
   if (item.id === "sun-key") {
     hasSunKey = true;
     item.hidden = true;
-    showDialogue("A warm glimmer", [
-      "A small key rests on the old stonework. Its metal catches the light like late afternoon.",
-      "The sealed doorway to the west bears the same sun-shaped mark."
-    ]);
+    showDialogue(dialogueData.dungeonKey.speaker, dialogueData.dungeonKey.lines);
   } else if (item.id === "sealed-gate") {
     if (!hasSunKey) {
-      showDialogue("Sealed doorway", "The stone door has no handle. A small sun-shaped hollow sits in its center.");
+      showDialogue(dialogueData.gateLocked.speaker, dialogueData.gateLocked.lines);
     } else {
       hasSunKey = false;
       gateOpen = true;
       dungeonWorld[16][24] = "floor";
-      showDialogue("The old lock", "The Sun Key settles into the hollow. The stone door slides into the wall.");
+      showDialogue(dialogueData.gateUnlocked.speaker, dialogueData.gateUnlocked.lines);
     }
   } else if (item.id === "old-chest") {
     if (!gateOpen) {
@@ -480,10 +521,7 @@ function interactDungeon() {
     } else {
       chestOpened = true;
       hasSunShard = true;
-      showDialogue("The buried treasure", [
-        "Inside rests a shard of polished amber, warm despite the cool room.",
-        "Its surface carries a tiny map of the desert above."
-      ]);
+      showDialogue(dialogueData.chest.speaker, dialogueData.chest.lines);
     }
   } else if (item.id === "exit") {
     leaveDungeon();
