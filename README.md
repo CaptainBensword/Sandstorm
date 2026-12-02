@@ -50,3 +50,13 @@ The prototype includes fallback art until the finished spritesheets arrive.
 - Local save of player position and discoveries
 
 This is the first playable foundation, not the finished game.
+
+## Publish the playable build
+
+The repository includes a GitHub Pages deployment workflow. To turn on hosting once:
+
+1. Open the repository's **Settings → Pages**.
+2. Under **Build and deployment → Source**, choose **GitHub Actions**.
+
+After that, pushes to `main` automatically publish the game. The expected site address is `https://captainbensword.github.io/Sandstorm/`.
+
