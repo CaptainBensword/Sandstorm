@@ -1,0 +1,1 @@
+Place optional interface art here, such as portrait.png. Update assets/manifest.json if you use a different file name.
