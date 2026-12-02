@@ -47,7 +47,9 @@ The prototype includes fallback art until the finished spritesheets arrive.
 - Interactions and dialogue
 - Field map and travel pack
 - Timed sandstorm and a post-storm discovery
-- Local save of player position and discoveries
+- A small shrine dungeon with a key, sealed doorway, chest, and exit
+- Separate exploration maps and save data for the overworld and shrine
+- Local save of player position, discoveries, and puzzle progress
 
 This is the first playable foundation, not the finished game.
 
