@@ -201,6 +201,7 @@ function showToast(message) {
   toastTimer = 2.8;
 }
 function showDialogue(speaker, lines) {
+  $("#interaction-prompt").hidden = true;
   dialogueLines = Array.isArray(lines) ? lines : [lines];
   dialogueIndex = 0;
   $("#dialogue-speaker").textContent = speaker.toUpperCase();
@@ -222,6 +223,7 @@ function closePanels() {
     $("#" + id).hidden = true;
   });
   activePanel = "";
+  $("#interaction-prompt").hidden = true;
 }
 function openPanel(name) {
   closePanels();
@@ -271,12 +273,22 @@ function nearShelter() {
   return Math.hypot(player.x - shelter.x, player.y - shelter.y) < 58;
 }
 
-function interact() {
+function nearbyLandmark() {
   const available = landmarks.filter((item) => !item.hidden || (item.id === "stairs" && stairsRevealed));
   const nearest = available.sort((a, b) =>
     Math.hypot(player.x - a.x, player.y - a.y) - Math.hypot(player.x - b.x, player.y - b.y)
   )[0];
-  if (!nearest || Math.hypot(player.x - nearest.x, player.y - nearest.y) > nearest.radius) {
+  return nearest && Math.hypot(player.x - nearest.x, player.y - nearest.y) <= nearest.radius ? nearest : null;
+}
+function updateInteractionPrompt() {
+  const prompt = $("#interaction-prompt");
+  const nearby = running && !activePanel ? nearbyLandmark() : null;
+  prompt.hidden = !nearby;
+  if (nearby) $("#interaction-label").textContent = nearby.name;
+}
+function interact() {
+  const nearest = nearbyLandmark();
+  if (!nearest) {
     showToast("Nothing close enough to inspect");
     return;
   }
@@ -515,6 +527,7 @@ function update(dt) {
   move(dt);
   markSeen();
   updateStorm(dt);
+  updateInteractionPrompt();
   if (toastTimer > 0) {
     toastTimer -= dt;
     if (toastTimer <= 0) $("#toast").hidden = true;
