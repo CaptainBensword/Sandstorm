@@ -875,16 +875,20 @@ function onKeyDown(event) {
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) event.preventDefault();
   keys.add(key);
   if (!running) {
-    const menuButtons = Array.from($("#title-main").querySelectorAll(".menu-button:not([hidden])"));
-    if (key === "arrowdown" || key === "arrowup") {
-      const currentIndex = menuButtons.indexOf(document.activeElement);
-      const direction = key === "arrowdown" ? 1 : -1;
-      const nextIndex = currentIndex < 0
-        ? (direction > 0 ? 0 : menuButtons.length - 1)
-        : (currentIndex + direction + menuButtons.length) % menuButtons.length;
-      menuButtons[nextIndex]?.focus();
-    } else if (key === "enter" && document.activeElement?.classList.contains("menu-button")) {
-      document.activeElement.click();
+    if (!$("#title-main").hidden) {
+      const menuButtons = Array.from($("#title-main").querySelectorAll(".menu-button:not([hidden])"));
+      if (key === "arrowdown" || key === "arrowup") {
+        const currentIndex = menuButtons.indexOf(document.activeElement);
+        const direction = key === "arrowdown" ? 1 : -1;
+        const nextIndex = currentIndex < 0
+          ? (direction > 0 ? 0 : menuButtons.length - 1)
+          : (currentIndex + direction + menuButtons.length) % menuButtons.length;
+        menuButtons[nextIndex]?.focus();
+      } else if (key === "enter" && document.activeElement?.classList.contains("menu-button")) {
+        document.activeElement.click();
+      }
+    } else if (key === "escape") {
+      showTitleView("main");
     }
     return;
   }
@@ -909,7 +913,7 @@ function onKeyUp(event) {
 }
 
 const TITLE_BACKGROUND_KEY = "sandstorm-title-background-v1";
-const TITLE_BACKGROUNDS = new Set(["moonlit", "crimson", "dawn"]);
+const TITLE_BACKGROUNDS = new Set(["moonlit", "crimson"]);
 
 function showTitleView(view) {
   $("#title-main").hidden = view !== "main";
