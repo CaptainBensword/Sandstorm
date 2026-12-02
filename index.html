@@ -15,16 +15,51 @@
     </header>
 
     <section class="stage-wrap" aria-label="Game area">
-      <div id="title-screen" class="screen title-screen">
-        <div class="title-art" aria-hidden="true"><div class="sun"></div><div class="dune dune-back"></div><div class="dune dune-front"></div><div class="title-ruin">▥</div></div>
-        <div class="title-copy">
-          <p class="eyebrow">A DESERT ADVENTURE</p>
-          <h1>Sandstorm</h1>
-          <p class="subtitle">The desert remembers what the wind forgets</p>
-          <div class="title-actions"><button id="start-button" class="primary-button">Begin journey <span>→</span></button><button id="continue-button" class="quiet-button" hidden>Continue</button></div>
-          <p class="title-note">A small world in the making</p>
-        </div>
-        <div class="title-footer"><span>WASD / ARROWS TO MOVE</span><span>THE WIND IS NEVER STILL</span></div>
+      <div id="title-screen" class="screen title-screen" data-background="moonlit">
+        <div class="title-backdrop" aria-hidden="true"></div>
+        <div class="title-shade" aria-hidden="true"></div>
+        <section id="title-main" class="title-menu" aria-label="Main menu">
+          <div class="title-mark" aria-hidden="true">◆</div>
+          <p class="title-eyebrow">A TALONVERSE ADVENTURE</p>
+          <h1 class="game-logo">SANDSTORM</h1>
+          <div class="title-rule" aria-hidden="true"><span></span><i>◇</i><span></span></div>
+          <p class="title-region">THE SUNWASTE</p>
+          <nav class="menu-buttons" aria-label="Game menu">
+            <button id="start-button" class="menu-button">Start <span class="menu-arrow">›</span></button>
+            <button id="continue-button" class="menu-button" hidden>Continue <span class="menu-arrow">›</span></button>
+            <button id="settings-button" class="menu-button">Settings <span class="menu-arrow">›</span></button>
+            <button id="credits-button" class="menu-button">Credits <span class="menu-arrow">›</span></button>
+            <button id="hub-button" class="menu-button menu-button-muted">Talonverse <span class="menu-arrow">↗</span></button>
+          </nav>
+          <p id="hub-message" class="hub-message" aria-live="polite"></p>
+          <p class="title-controls">WASD / ARROWS <span>MOVE</span></p>
+        </section>
+
+        <section id="title-settings" class="title-subview" hidden aria-label="Settings">
+          <p class="subview-kicker">SANDSTORM</p>
+          <h2>Settings</h2>
+          <div class="subview-rule"></div>
+          <p class="setting-label">Background</p>
+          <div class="background-options">
+            <button class="background-option is-active" data-background="moonlit"><span class="option-swatch swatch-moonlit"></span><span><strong>Moonlit Ruins</strong><small>Quiet night</small></span><span class="option-check">✓</span></button>
+            <button class="background-option" data-background="crimson"><span class="option-swatch swatch-crimson"></span><span><strong>Crimson Haze</strong><small>Red dusk</small></span><span class="option-check">✓</span></button>
+            <button class="background-option" data-background="dawn"><span class="option-swatch swatch-dawn"></span><span><strong>Sunwaste Dawn</strong><small>First light</small></span><span class="option-check">✓</span></button>
+          </div>
+          <p class="setting-label controls-label">Controls</p>
+          <div class="settings-controls"><span><kbd>WASD</kbd> Move</span><span><kbd>E</kbd> Interact</span><span><kbd>M</kbd> Map</span><span><kbd>I</kbd> Pack</span><span><kbd>Esc</kbd> Pause</span></div>
+          <button id="settings-back-button" class="back-button">‹ Back</button>
+        </section>
+
+        <section id="title-credits" class="title-subview" hidden aria-label="Credits">
+          <p class="subview-kicker">SANDSTORM</p>
+          <h2>Credits</h2>
+          <div class="subview-rule"></div>
+          <div class="credit-line"><span>Created by</span><strong>Bensword</strong></div>
+          <div class="credit-line"><span>World</span><strong>The Sunwaste</strong></div>
+          <div class="credit-line"><span>Part of</span><strong>Talonverse</strong></div>
+          <p class="credits-note">Thanks for playing</p>
+          <button id="credits-back-button" class="back-button">‹ Back</button>
+        </section>
       </div>
 
       <div id="game-screen" class="game-screen" hidden>
